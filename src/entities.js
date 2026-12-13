@@ -249,8 +249,8 @@ export class PlayerCobra {
     this.hurtFlashTimer = 0;
     this.invulnTimer = 0;
 
-    this.maxHp = 100;
-    this.hp = 100;
+    this.maxHp = 150;
+    this.hp = 150;
     this.alive = true;
 
     // Primary M197 20mm Cannon + Heat Gauge
@@ -259,17 +259,17 @@ export class PlayerCobra {
     this.cannonCd = 0;
 
     // Secondary Hydra 70 Rockets
-    this.rockets = 16;
-    this.maxRockets = 24;
+    this.rockets = 24;
+    this.maxRockets = 32;
     this.rocketCd = 0;
-    this.rocketMaxCd = 0.44;
+    this.rocketMaxCd = 0.38;
     this.rocketRegenTimer = 0;
 
     // Thermal Flares Countermeasure
-    this.flares = 6;
-    this.maxFlares = 8;
+    this.flares = 8;
+    this.maxFlares = 10;
     this.flareCd = 0;
-    this.flareMaxCd = 0.75;
+    this.flareMaxCd = 0.50;
     this.flareRegenTimer = 0;
 
     // Phaser Sprites (strict integer positions, even sprite size 96x48)
@@ -292,10 +292,10 @@ export class PlayerCobra {
     this.heat = 0;
     this.overheated = false;
     this.cannonCd = 0;
-    this.rockets = 16;
+    this.rockets = 24;
     this.rocketCd = 0;
     this.rocketRegenTimer = 0;
-    this.flares = 6;
+    this.flares = 8;
     this.flareCd = 0;
     this.flareRegenTimer = 0;
     this.sprite.setVisible(true);
@@ -358,29 +358,29 @@ export class PlayerCobra {
     if (this.hurtFlashTimer > 0) this.hurtFlashTimer -= dt;
     if (this.invulnTimer > 0) this.invulnTimer -= dt;
 
-    // Cannon heat dissipation
-    const coolRate = this.overheated ? 30 : (input.firePrimary ? 6 : 28);
+    // Cannon heat dissipation (fast & responsive cooling)
+    const coolRate = this.overheated ? 38 : (input.firePrimary ? 8 : 36);
     this.heat = Math.max(0, this.heat - coolRate * dt);
-    if (this.overheated && this.heat <= 20) {
+    if (this.overheated && this.heat <= 18) {
       this.overheated = false;
     }
 
-    // Emergency slow passive reload if completely out of rockets or flares (prevents softlock)
-    if (this.rockets === 0) {
+    // Friendly field resupply trickle when low on rockets or flares
+    if (this.rockets < 8) {
       this.rocketRegenTimer += dt;
-      if (this.rocketRegenTimer >= 5.0) {
+      if (this.rocketRegenTimer >= 3.5) {
         this.rocketRegenTimer = 0;
-        this.rockets = 2;
+        this.rockets = Math.min(this.maxRockets, this.rockets + 2);
       }
     } else {
       this.rocketRegenTimer = 0;
     }
 
-    if (this.flares === 0) {
+    if (this.flares < 3) {
       this.flareRegenTimer += dt;
-      if (this.flareRegenTimer >= 6.5) {
+      if (this.flareRegenTimer >= 5.0) {
         this.flareRegenTimer = 0;
-        this.flares = 1;
+        this.flares = Math.min(this.maxFlares, this.flares + 1);
       }
     } else {
       this.flareRegenTimer = 0;
@@ -435,13 +435,13 @@ export class EnemyFactory {
     const isGround = type === 'enemy_aa' || type === 'enemy_tank' || type === 'enemy_sam' || type === 'boss_radar';
 
     const specs = {
-      enemy_aa: { hp: 34 * diff, score: 150, hitW: 48, hitH: 32, armored: false, fireCd: 1.5, dropChance: 0.14 },
-      enemy_tank: { hp: 78 * diff, score: 260, hitW: 54, hitH: 28, armored: true, fireCd: 2.1, dropChance: 0.34 },
-      enemy_sam: { hp: 52 * diff, score: 320, hitW: 60, hitH: 38, armored: false, fireCd: 2.4, dropChance: 0.38 },
-      enemy_jet: { hp: 28 * diff, score: 220, hitW: 56, hitH: 20, armored: false, fireCd: 0.95, dropChance: 0.16 },
-      enemy_heli: { hp: 46 * diff, score: 280, hitW: 62, hitH: 28, armored: false, fireCd: 1.4, dropChance: 0.28 },
-      boss_radar: { hp: Math.round(680 * diff), score: 2500, hitW: 118, hitH: 82, armored: true, fireCd: 1.25, dropChance: 1.0 },
-      boss_gunship: { hp: Math.round(900 * diff), score: 4000, hitW: 126, hitH: 58, armored: true, fireCd: 1.05, dropChance: 1.0 },
+      enemy_aa: { hp: 24 * diff, score: 150, hitW: 48, hitH: 32, armored: false, fireCd: 2.1, dropChance: 0.28 },
+      enemy_tank: { hp: 52 * diff, score: 260, hitW: 54, hitH: 28, armored: true, fireCd: 2.8, dropChance: 0.50 },
+      enemy_sam: { hp: 34 * diff, score: 320, hitW: 60, hitH: 38, armored: false, fireCd: 3.2, dropChance: 0.55 },
+      enemy_jet: { hp: 20 * diff, score: 220, hitW: 56, hitH: 22, armored: false, fireCd: 1.45, dropChance: 0.25 },
+      enemy_heli: { hp: 32 * diff, score: 280, hitW: 62, hitH: 28, armored: false, fireCd: 2.0, dropChance: 0.42 },
+      boss_radar: { hp: Math.round(380 * diff), score: 2500, hitW: 118, hitH: 82, armored: true, fireCd: 1.75, dropChance: 1.0 },
+      boss_gunship: { hp: Math.round(540 * diff), score: 4000, hitW: 126, hitH: 58, armored: true, fireCd: 1.50, dropChance: 1.0 },
     }[type];
 
     const originY = isGround ? 1 : 0.5;

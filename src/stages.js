@@ -254,5 +254,5 @@ export class ParallaxBackdrop {
 }
 
 // Zone & Boss milestones (in meters)
-export const BOSS1_DIST = 1400; // Heavy Radar Command Bunker Boss
-export const BOSS2_DIST = 3000; // Heavy Twin-Rotor Assault Gunship Boss
+export const BOSS1_DIST = 1100; // Heavy Radar Command Bunker Boss
+export const BOSS2_DIST = 2400; // Heavy Twin-Rotor Assault Gunship Boss

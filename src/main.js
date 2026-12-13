@@ -494,7 +494,8 @@ class SuperCobraScene extends Phaser.Scene {
     this.comboTimer = 0;
     this.kills = 0;
     this.flaresEvaded = 0;
-    this.spawnTimer = 0.8;
+    this.spawnTimer = 1.4;
+    this.bossSupplyTimer = 11.5;
     this.boss1Done = false;
     this.boss2Done = false;
     this.shakeTimer = 0;
@@ -506,22 +507,22 @@ class SuperCobraScene extends Phaser.Scene {
   tryFireCannon() {
     const p = this.player;
     if (p.overheated || p.cannonCd > 0) return;
-    p.cannonCd = 0.082; // ~12 rounds/sec M197 rapid fire!
-    p.heat += 4.6;
+    p.cannonCd = 0.080; // ~12.5 rounds/sec M197 rapid fire!
+    p.heat += 3.4;
     p.recoilX = -2.2;
-    p.vx -= 8;
+    p.vx -= 6;
     p.muzzleFlashTimer = 0.075;
 
     const m = p.getMuzzlePos();
     // Slight intelligent downward angle based on pitch so ground targets & air targets both feel natural
-    const angle = clamp(p.pitch * 0.24 + (Math.random() - 0.5) * 0.055, -0.22, 0.34);
-    const spd = 540;
+    const angle = clamp(p.pitch * 0.24 + (Math.random() - 0.5) * 0.045, -0.22, 0.34);
+    const spd = 560;
     this.playerBullets.push({
       x: m.x,
       y: m.y,
       vx: Math.cos(angle) * spd,
       vy: Math.sin(angle) * spd,
-      dmg: 11,
+      dmg: 15,
       life: 1.25,
     });
 
@@ -557,11 +558,11 @@ class SuperCobraScene extends Phaser.Scene {
       this.playerRockets.push({
         x: pod.x + i * 6,
         y: pod.y + yOff,
-        vx: 190,
+        vx: 210,
         vy: vyInit,
-        accel: 640,
-        dmg: 44,
-        splash: 48,
+        accel: 680,
+        dmg: 56,
+        splash: 58,
         life: 2.2,
       });
     }
@@ -588,12 +589,12 @@ class SuperCobraScene extends Phaser.Scene {
       });
     }
 
-    // Decoy any chasing homing SAM missiles immediately!
+    // Decoy any chasing homing SAM missiles immediately (generous 420px radius!)
     let decoyed = 0;
     for (const m of this.homingMissiles) {
       if (!m.decoyed) {
         const dist = Math.hypot(m.x - p.x, m.y - p.y);
-        if (dist < 320) {
+        if (dist < 420) {
           m.decoyed = true;
           m.targetFlare = this.flares[this.flares.length - 1];
           decoyed++;
@@ -613,11 +614,11 @@ class SuperCobraScene extends Phaser.Scene {
     this.homingMissiles.push({
       x,
       y,
-      vx: -90,
-      vy: -150,
-      speed: 215 + this.aceLevel * 18,
-      turnRate: 3.9,
-      life: 4.8,
+      vx: -75,
+      vy: -130,
+      speed: 165 + this.aceLevel * 15,
+      turnRate: 2.8,
+      life: 4.5,
       decoyed: false,
       targetFlare: null,
     });
@@ -653,20 +654,21 @@ class SuperCobraScene extends Phaser.Scene {
   }
 
   spawnWave() {
-    const diff = 1 + (this.distMeters / 2200) * 0.55 + this.aceLevel * 0.45;
+    const diff = 1 + (this.distMeters / 2800) * 0.35 + this.aceLevel * 0.4;
     const roll = Math.random();
+    const maxPerLayer = this.zone === 1 ? 2 : 3;
     const groundCount = this.enemies.filter((e) => e.isGround && !e.isBoss).length;
     const airCount = this.enemies.filter((e) => !e.isGround && !e.isBoss).length;
 
-    if (roll < 0.28 && groundCount < 3) {
+    if (roll < 0.32 && groundCount < maxPerLayer) {
       this.enemies.push(EnemyFactory.create(this, 'enemy_aa', GAME_W + 44, GROUND_Y, diff));
-    } else if (roll < 0.50 && groundCount < 3) {
+    } else if (roll < 0.54 && groundCount < maxPerLayer) {
       this.enemies.push(EnemyFactory.create(this, 'enemy_tank', GAME_W + 48, GROUND_Y, diff));
-    } else if (roll < 0.72 && groundCount < 3) {
+    } else if (roll < 0.72 && groundCount < maxPerLayer) {
       this.enemies.push(EnemyFactory.create(this, 'enemy_sam', GAME_W + 52, GROUND_Y, diff));
-    } else if (roll < 0.88 && airCount < 3) {
+    } else if (roll < 0.88 && airCount < maxPerLayer) {
       this.enemies.push(EnemyFactory.create(this, 'enemy_jet', GAME_W + 48, 72 + Math.random() * 115, diff));
-    } else if (airCount < 3) {
+    } else if (airCount < maxPerLayer) {
       this.enemies.push(EnemyFactory.create(this, 'enemy_heli', GAME_W + 56, 84 + Math.random() * 110, diff));
     }
   }
@@ -675,7 +677,7 @@ class SuperCobraScene extends Phaser.Scene {
     if (!e.alive) return;
     let dmg = rawDmg;
     if (e.armored) {
-      dmg = isRocket ? rawDmg * 2.3 : rawDmg * 0.48;
+      dmg = isRocket ? rawDmg * 2.4 : rawDmg * 0.65;
     }
     e.hp -= dmg;
     e.hitFlash = 0.08;
@@ -732,8 +734,8 @@ class SuperCobraScene extends Phaser.Scene {
     const p = this.player;
     if (!p.alive || p.invulnTimer > 0) return;
     p.hp = Math.max(0, p.hp - dmg);
-    p.hurtFlashTimer = 0.28;
-    p.invulnTimer = 0.45;
+    p.hurtFlashTimer = 0.34;
+    p.invulnTimer = 0.75;
     this.combo = 0;
     this.addShake(5, 0.22);
     this.audio.playExplosion(0.75);
@@ -807,8 +809,15 @@ class SuperCobraScene extends Phaser.Scene {
       if (this.shakeTimer <= 0) this.shakeMag = 0;
     }
 
-    // Boss triggers & enemy wave spawner
-    if (!this.boss) {
+    // Boss triggers & enemy wave spawner (with mid-boss friendly supply drops!)
+    if (this.boss) {
+      this.bossSupplyTimer = (this.bossSupplyTimer || 11) - dt;
+      if (this.bossSupplyTimer <= 0) {
+        this.bossSupplyTimer = 11.5;
+        const needHp = this.player.hp < this.player.maxHp * 0.65;
+        this.spawnPickup(180 + Math.random() * 160, 72, needHp ? 'repair' : 'ammo');
+      }
+    } else {
       if (!this.boss1Done && this.distMeters >= BOSS1_DIST) {
         this.spawnBoss('boss_radar');
       } else if (this.boss1Done && !this.boss2Done && this.distMeters >= BOSS2_DIST) {
@@ -817,8 +826,8 @@ class SuperCobraScene extends Phaser.Scene {
         this.spawnTimer -= dt;
         if (this.spawnTimer <= 0) {
           this.spawnWave();
-          const pace = Math.max(0.85, 2.05 - (this.distMeters / 3000) * 0.85 - this.aceLevel * 0.25);
-          this.spawnTimer = pace + Math.random() * 0.55;
+          const pace = Math.max(1.15, 2.55 - (this.distMeters / 3000) * 0.75 - this.aceLevel * 0.2);
+          this.spawnTimer = pace + Math.random() * 0.65;
         }
       }
     }
@@ -924,60 +933,60 @@ class SuperCobraScene extends Phaser.Scene {
         e.fireTimer -= dt;
         e.bossSamTimer -= dt;
         if (e.fireTimer <= 0) {
-          e.fireTimer = e.hp < e.maxHp * 0.5 ? 0.92 : 1.25;
+          e.fireTimer = e.hp < e.maxHp * 0.5 ? 1.45 : 1.85;
           // Parabolic flak volley from dual turrets
           for (let k = 0; k < 2; k++) {
             const tx = e.x - 42 + k * 28;
             const ty = e.y - 54;
             const dx = p.x - tx;
-            const tFlight = 1.15 + k * 0.2;
-            const g = 210;
-            const vx = clamp(dx / tFlight, -290, -80);
+            const tFlight = 1.35 + k * 0.22;
+            const g = 185;
+            const vx = clamp(dx / tFlight, -240, -70);
             const vy = (p.y - ty - 0.5 * g * tFlight * tFlight) / tFlight;
             this.enemyBullets.push({ kind: 'flak', x: tx, y: ty, vx, vy, grav: g, life: tFlight + 0.12 });
           }
         }
         // Periodic Radar Lock + Homing SAM Launch!
-        if (e.bossSamTimer <= 1.1 && e.bossSamTimer > 0) {
+        if (e.bossSamTimer <= 1.5 && e.bossSamTimer > 0) {
           anyLocking = true;
-          maxLockProg = Math.max(maxLockProg, 1 - e.bossSamTimer / 1.1);
+          maxLockProg = Math.max(maxLockProg, 1 - e.bossSamTimer / 1.5);
         }
         if (e.bossSamTimer <= 0) {
-          e.bossSamTimer = e.hp < e.maxHp * 0.5 ? 4.2 : 5.6;
+          e.bossSamTimer = e.hp < e.maxHp * 0.5 ? 5.8 : 7.2;
           this.launchHomingSam(e.x - 10, e.y - 76);
         }
       } else if (e.type === 'boss_gunship') {
         if (e.x > GAME_W - 108) {
           e.x -= 56 * dt;
         } else {
-          const speedMult = e.hp < e.maxHp * 0.5 ? 1.55 : 1.0;
-          e.y = 148 + Math.sin(e.aiClock * 1.15 * speedMult) * 74;
+          const speedMult = e.hp < e.maxHp * 0.5 ? 1.35 : 0.9;
+          e.y = 148 + Math.sin(e.aiClock * 1.15 * speedMult) * 68;
         }
         e.fireTimer -= dt;
         e.bossSamTimer -= dt;
         if (e.fireTimer <= 0) {
-          e.fireTimer = e.hp < e.maxHp * 0.5 ? 0.72 : 1.02;
+          e.fireTimer = e.hp < e.maxHp * 0.5 ? 1.15 : 1.50;
           // Spread cannon burst
           const ang = Math.atan2(p.y - e.y, p.x - (e.x - 56));
-          const spread = e.hp < e.maxHp * 0.5 ? [-0.22, 0, 0.22] : [-0.14, 0.14];
+          const spread = e.hp < e.maxHp * 0.5 ? [-0.24, 0, 0.24] : [-0.15, 0.15];
           for (const da of spread) {
             this.enemyBullets.push({
               kind: 'bolt',
               x: e.x - 56,
               y: e.y + 8,
-              vx: Math.cos(ang + da) * 245,
-              vy: Math.sin(ang + da) * 245,
+              vx: Math.cos(ang + da) * 195,
+              vy: Math.sin(ang + da) * 195,
               grav: 0,
-              life: 2.8,
+              life: 3.2,
             });
           }
         }
-        if (e.bossSamTimer <= 1.05 && e.bossSamTimer > 0) {
+        if (e.bossSamTimer <= 1.5 && e.bossSamTimer > 0) {
           anyLocking = true;
-          maxLockProg = Math.max(maxLockProg, 1 - e.bossSamTimer / 1.05);
+          maxLockProg = Math.max(maxLockProg, 1 - e.bossSamTimer / 1.5);
         }
         if (e.bossSamTimer <= 0) {
-          e.bossSamTimer = e.hp < e.maxHp * 0.5 ? 3.8 : 5.2;
+          e.bossSamTimer = e.hp < e.maxHp * 0.5 ? 5.2 : 6.6;
           this.launchHomingSam(e.x - 24, e.y + 14);
         }
       } else if (e.isGround) {
@@ -989,9 +998,9 @@ class SuperCobraScene extends Phaser.Scene {
             // Parabolic AA flak shell aimed near player's altitude
             const tx = e.x - 16;
             const ty = e.y - 28;
-            const tFlight = 1.05 + Math.random() * 0.3;
-            const g = 220;
-            const vx = clamp((p.x + p.vx * 0.35 - tx) / tFlight, -260, -60);
+            const tFlight = 1.28 + Math.random() * 0.3;
+            const g = 185;
+            const vx = clamp((p.x + p.vx * 0.25 - tx) / tFlight, -220, -55);
             const vy = (p.y - ty - 0.5 * g * tFlight * tFlight) / tFlight;
             this.enemyBullets.push({ kind: 'flak', x: tx, y: ty, vx, vy, grav: g, life: tFlight });
           } else if (e.type === 'enemy_tank' && e.fireTimer <= 0) {
@@ -1003,37 +1012,37 @@ class SuperCobraScene extends Phaser.Scene {
               kind: 'shell',
               x: tx,
               y: ty,
-              vx: Math.cos(ang) * 230,
-              vy: Math.sin(ang) * 230,
+              vx: Math.cos(ang) * 185,
+              vy: Math.sin(ang) * 185,
               grav: 0,
-              life: 2.8,
+              life: 3.2,
             });
           } else if (e.type === 'enemy_sam') {
             if (e.samLockTimer > 0) {
               e.samLockTimer -= dt;
               anyLocking = true;
-              maxLockProg = Math.max(maxLockProg, 1 - e.samLockTimer / 1.1);
+              maxLockProg = Math.max(maxLockProg, 1 - e.samLockTimer / 1.5);
               if (e.samLockTimer <= 0) {
                 this.launchHomingSam(e.x - 12, e.y - 34);
-                e.fireTimer = e.baseFireCd + 1.4;
+                e.fireTimer = e.baseFireCd + 1.8;
               }
             } else if (e.fireTimer <= 0) {
-              e.samLockTimer = 1.1; // 1.1s radar lock warning before launch!
+              e.samLockTimer = 1.5; // Generous 1.5s radar lock warning before launch!
             }
           }
         }
       } else if (e.type === 'enemy_jet') {
         e.x += e.vx * dt;
-        e.y += Math.sin(e.aiClock * 3.0) * 32 * dt;
+        e.y += Math.sin(e.aiClock * 3.0) * 30 * dt;
         e.fireTimer -= dt;
-        if (e.fireTimer <= 0 && e.x > p.x + 60 && e.x < GAME_W - 20) {
-          e.fireTimer = 1.1;
-          this.enemyBullets.push({ kind: 'bolt', x: e.x - 26, y: e.y + 2, vx: -310, vy: 18, grav: 0, life: 2.2 });
+        if (e.fireTimer <= 0 && e.x > p.x + 80 && e.x < GAME_W - 20) {
+          e.fireTimer = 1.45;
+          this.enemyBullets.push({ kind: 'bolt', x: e.x - 26, y: e.y + 2, vx: -245, vy: 14, grav: 0, life: 2.5 });
         }
       } else if (e.type === 'enemy_heli') {
         if (e.x > GAME_W - 140) e.x += e.vx * dt;
         else e.x -= 16 * dt;
-        e.y = clamp(e.y + Math.sin(e.aiClock * 2.1) * 58 * dt, 68, 224);
+        e.y = clamp(e.y + Math.sin(e.aiClock * 2.1) * 52 * dt, 68, 224);
         e.fireTimer -= dt;
         if (e.fireTimer <= 0 && e.x > 60 && e.x < GAME_W - 18) {
           e.fireTimer = e.baseFireCd;
@@ -1042,10 +1051,10 @@ class SuperCobraScene extends Phaser.Scene {
             kind: 'bolt',
             x: e.x - 30,
             y: e.y + 4,
-            vx: Math.cos(ang) * 225,
-            vy: Math.sin(ang) * 225,
+            vx: Math.cos(ang) * 185,
+            vy: Math.sin(ang) * 185,
             grav: 0,
-            life: 2.6,
+            life: 2.9,
           });
         }
       }
@@ -1076,8 +1085,8 @@ class SuperCobraScene extends Phaser.Scene {
       b.y += b.vy * dt;
       b.life -= dt;
 
-      if (Math.abs(b.x - p.x) < 28 && Math.abs(b.y - p.y) < 15) {
-        this.damagePlayer(b.kind === 'shell' ? 16 : 11);
+      if (Math.abs(b.x - p.x) < 22 && Math.abs(b.y - p.y) < 12) {
+        this.damagePlayer(b.kind === 'shell' ? 10 : 7);
         this.enemyBullets.splice(i, 1);
         continue;
       }
@@ -1085,8 +1094,8 @@ class SuperCobraScene extends Phaser.Scene {
       // Flak bursts into crisp airburst puff at end of parabolic arc!
       if (b.kind === 'flak' && b.life <= 0) {
         this.particles.spawnExplosion(b.x, b.y, 0.55);
-        if (Math.hypot(b.x - p.x, b.y - p.y) < 34) {
-          this.damagePlayer(10);
+        if (Math.hypot(b.x - p.x, b.y - p.y) < 26) {
+          this.damagePlayer(6);
         }
         this.enemyBullets.splice(i, 1);
         continue;
@@ -1158,9 +1167,9 @@ class SuperCobraScene extends Phaser.Scene {
         continue;
       }
 
-      // Hit AH-1W
-      if (!m.decoyed && Math.abs(m.x - p.x) < 28 && Math.abs(m.y - p.y) < 16) {
-        this.damagePlayer(24);
+      // Hit AH-1W (forgiving arcade hurtbox)
+      if (!m.decoyed && Math.abs(m.x - p.x) < 22 && Math.abs(m.y - p.y) < 13) {
+        this.damagePlayer(15);
         this.particles.spawnExplosion(m.x, m.y, 1.15);
         this.homingMissiles.splice(i, 1);
         continue;
@@ -1190,16 +1199,16 @@ class SuperCobraScene extends Phaser.Scene {
       pk.y += 28 * dt;
       pk.sprite.setPosition(Math.round(pk.x), Math.round(pk.y));
 
-      if (Math.abs(pk.x - p.x) < 42 && Math.abs(pk.y - p.y) < 30) {
+      if (Math.abs(pk.x - p.x) < 48 && Math.abs(pk.y - p.y) < 36) {
         if (pk.kind === 'repair') {
-          p.hp = Math.min(p.maxHp, p.hp + 35);
+          p.hp = Math.min(p.maxHp, p.hp + 50);
           this.showBanner('緊急維修！機體裝甲回復', C.HUD_BRIGHT, 1.8);
-          this.particles.spawnFloater(p.x, p.y - 24, '+35 HP', C.HUD_BRIGHT);
+          this.particles.spawnFloater(p.x, p.y - 24, '+50 HP', C.HUD_BRIGHT);
           this.audio.playPickup(true);
         } else {
-          p.rockets = Math.min(p.maxRockets, p.rockets + 6);
-          p.flares = Math.min(p.maxFlares, p.flares + 2);
-          p.heat = Math.max(0, p.heat - 40);
+          p.rockets = Math.min(p.maxRockets, p.rockets + 8);
+          p.flares = Math.min(p.maxFlares, p.flares + 3);
+          p.heat = Math.max(0, p.heat - 55);
           p.overheated = false;
           this.showBanner('彈藥補給！火箭與誘餌補充', C.FIRE_YELLOW, 1.8);
           this.particles.spawnFloater(p.x, p.y - 24, '+AMMO', C.FIRE_YELLOW);
