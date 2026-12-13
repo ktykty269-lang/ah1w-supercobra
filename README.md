@@ -1,2 +1,10 @@
-# ah1w-supercobra
-AH-1W SuperCobra: Twilight Assault — 2D Pixel-Art Phaser 3 Combat Game
+# AH-1W 超級眼鏡蛇：暮色突擊 (SUPERCOBRA)
+
+以 **AH-1W SuperCobra 攻擊直升機** 為主角的真像素 2D 橫向捲軸戰鬥遊戲，依循 `pixel-diablo-phaser-skill` 八大像素原則與 **Phaser 3.88.2** 打造（原生 `640×360`、44 色鎖定調色板 `COBRA-44`、100.0% 像素稽核通過）。
+
+## 操作說明
+- **飛行移動**：`WASD` 或 `方向鍵`（具擬真慣性加速前傾／煞車後仰姿態）
+- **M197 20mm 機砲**：`空白鍵` 或 `滑鼠左鍵`（注意過熱條，連射過久會過熱冷卻）
+- **Hydra 70 火箭彈**：`E` 鍵 或 `滑鼠右鍵`（範圍爆炸，專破裝甲車與 Boss）
+- **熱誘餌彈（Flares）**：`Shift` 或 `F` 鍵（敵方防空飛彈鎖定警報響起時施放，甩開追蹤飛彈）
+- **靜音 / 暫停**：`M` 鍵靜音、`P` 鍵暫停
