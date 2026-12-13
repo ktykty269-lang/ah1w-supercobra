@@ -2,21 +2,31 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>AH-1W 超級眼鏡蛇：暮色突擊 | SUPERCOBRA (Phaser 3)</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body {
       width: 100%;
       height: 100%;
       overflow: hidden;
       background: #080b14;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
       user-select: none;
       -webkit-user-select: none;
+      -webkit-touch-callout: none;
       touch-action: none;
+      font-family: ui-monospace, Consolas, "Microsoft JhengHei", monospace;
+    }
+    #game-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
     }
     canvas {
       display: block;
@@ -28,10 +38,244 @@
       cursor: crosshair;
       box-shadow: 0 0 0 2px #1a243b;
     }
+
+    /* Mobile Touch Controls (hidden on desktop unless touch device or ?touch=1) */
+    #touch-deck {
+      display: none;
+      width: 100%;
+      max-width: 820px;
+      padding: 10px 14px max(12px, env(safe-area-inset-bottom));
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      touch-action: none;
+      z-index: 30;
+    }
+    body.touch-mode #touch-deck {
+      display: flex;
+    }
+    /* Landscape phone: overlay controls cleanly over lower corners */
+    @media (orientation: landscape) and (max-height: 540px) {
+      body.touch-mode {
+        justify-content: center;
+      }
+      body.touch-mode #touch-deck {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        max-width: none;
+        padding: 8px max(16px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+        pointer-events: none;
+      }
+      body.touch-mode #joy-zone,
+      body.touch-mode .btn-cluster {
+        pointer-events: auto;
+        opacity: 0.84;
+      }
+    }
+    /* Portrait phone: stack canvas at top and full tactical deck below (zero screen obstruction!) */
+    @media (orientation: portrait) {
+      body.touch-mode {
+        justify-content: flex-start;
+        padding-top: max(10px, env(safe-area-inset-top));
+      }
+      body.touch-mode #touch-deck {
+        flex: 1;
+        align-items: center;
+        background: #0d1220;
+        border-top: 2px solid #20754a;
+        margin-top: 8px;
+      }
+    }
+
+    #joy-zone {
+      position: relative;
+      width: 132px;
+      height: 132px;
+      border-radius: 50%;
+      background: rgba(16, 22, 38, 0.85);
+      border: 2px solid #20754a;
+      box-shadow: inset 0 0 0 2px #143d2d;
+      touch-action: none;
+      flex-shrink: 0;
+    }
+    #joy-cross-h, #joy-cross-v {
+      position: absolute;
+      background: #143d2d;
+      pointer-events: none;
+    }
+    #joy-cross-h { left: 16px; right: 16px; top: 50%; height: 2px; margin-top: -1px; }
+    #joy-cross-v { top: 16px; bottom: 16px; left: 50%; width: 2px; margin-left: -1px; }
+    #joy-knob {
+      position: absolute;
+      width: 52px;
+      height: 52px;
+      left: 50%;
+      top: 50%;
+      margin-left: -26px;
+      margin-top: -26px;
+      border-radius: 50%;
+      background: #38523b;
+      border: 2px solid #7df59b;
+      box-shadow: 0 2px 0 #080b14;
+      pointer-events: none;
+      transform: translate(0px, 0px);
+    }
+    #joy-label {
+      position: absolute;
+      bottom: 6px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 10px;
+      color: #7df59b;
+      letter-spacing: 1px;
+      pointer-events: none;
+    }
+
+    .btn-cluster {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      touch-action: none;
+    }
+    .mini-row {
+      display: flex;
+      gap: 8px;
+    }
+    .mini-btn {
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #d9e0e8;
+      background: #1a243b;
+      border: 2px solid #535d70;
+      cursor: pointer;
+      touch-action: none;
+    }
+    .mini-btn:active { background: #353c4a; }
+
+    .combat-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .side-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .tac-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #535d70;
+      background: #101626;
+      color: #ffffff;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: none;
+      box-shadow: 0 3px 0 #080b14;
+      transition: transform 0.04s;
+    }
+    .tac-btn.pressed {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #080b14;
+    }
+    .tac-btn .sub {
+      font-size: 11px;
+      margin-top: 2px;
+      opacity: 0.92;
+    }
+
+    #btn-gun {
+      width: 86px;
+      height: 86px;
+      border-radius: 12px;
+      border-color: #ffba3b;
+      background: #3d170b;
+      color: #fff099;
+      font-size: 15px;
+    }
+    #btn-gun.pressed { background: #b34c16; }
+    #btn-gun.overheated {
+      border-color: #f0483e;
+      background: #54111c;
+      color: #ff8266;
+    }
+
+    #btn-rocket {
+      width: 78px;
+      height: 48px;
+      border-radius: 8px;
+      border-color: #e67e22;
+      background: #24171a;
+      color: #ffba3b;
+      font-size: 13px;
+    }
+    #btn-rocket.pressed { background: #752c10; }
+
+    #btn-flare {
+      width: 78px;
+      height: 48px;
+      border-radius: 8px;
+      border-color: #cceeff;
+      background: #1a243b;
+      color: #cceeff;
+      font-size: 13px;
+    }
+    #btn-flare.pressed { background: #3a4c73; }
+    #btn-flare.alert {
+      border-color: #ffffff;
+      background: #c4292e;
+      color: #ffffff;
+      animation: flarePulse 0.28s steps(2) infinite;
+    }
+    @keyframes flarePulse {
+      0% { background: #c4292e; border-color: #fff099; }
+      100% { background: #f0483e; border-color: #ffffff; }
+    }
   </style>
   <script src="./lib/phaser.min.js"></script>
 </head>
 <body>
+  <div id="game-wrap"></div>
+
+  <div id="touch-deck" aria-label="觸控操作面板">
+    <div id="joy-zone">
+      <div id="joy-cross-h"></div>
+      <div id="joy-cross-v"></div>
+      <div id="joy-knob"></div>
+      <div id="joy-label">飛行搖桿</div>
+    </div>
+
+    <div class="btn-cluster">
+      <div class="mini-row">
+        <button id="btn-mute" class="mini-btn" type="button">音效:開</button>
+        <button id="btn-pause" class="mini-btn" type="button">暫停</button>
+      </div>
+      <div class="combat-row">
+        <div class="side-col">
+          <button id="btn-rocket" class="tac-btn" type="button">
+            <span>火箭</span>
+            <span class="sub" id="badge-rocket">X16</span>
+          </button>
+          <button id="btn-flare" class="tac-btn" type="button">
+            <span>熱誘餌</span>
+            <span class="sub" id="badge-flare">X06</span>
+          </button>
+        </div>
+        <button id="btn-gun" class="tac-btn" type="button">
+          <span>20MM</span>
+          <span class="sub" id="badge-heat">機砲</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

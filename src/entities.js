@@ -304,18 +304,19 @@ export class PlayerCobra {
   }
 
   updatePhysics(dt, input, tick) {
-    // Realistic gunship inertia: heavy thrust + aerodynamic drag (not rigid box translation!)
+    // Realistic gunship inertia: heavy thrust + aerodynamic drag (supports both keyboard & analog touch stick!)
     const accelX = 560;
     const accelY = 500;
-    let ix = 0;
-    let iy = 0;
+    let ix = input.moveX || 0;
+    let iy = input.moveY || 0;
     if (input.left) ix -= 1;
     if (input.right) ix += 1;
     if (input.up) iy -= 1;
     if (input.down) iy += 1;
-    if (ix !== 0 && iy !== 0) {
-      ix *= 0.7071;
-      iy *= 0.7071;
+    const mag = Math.hypot(ix, iy);
+    if (mag > 1) {
+      ix /= mag;
+      iy /= mag;
     }
 
     this.vx += ix * accelX * dt;

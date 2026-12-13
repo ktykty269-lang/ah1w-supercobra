@@ -114,7 +114,9 @@ class SuperCobraScene extends Phaser.Scene {
     this.mouseDownRight = false;
     this.pointerX = GAME_W * 0.7;
     this.pointerY = 160;
+    this.touchInput = { moveX: 0, moveY: 0, firePrimary: false };
     this.input.mouse.disableContextMenu();
+    this.setupTouchControls();
 
     this.input.on('pointermove', (p) => {
       this.pointerX = p.x;
@@ -250,6 +252,154 @@ class SuperCobraScene extends Phaser.Scene {
     // Expose live test API for browser verification & pixel auditing
     window.__GAME__ = this;
     this.handleUrlShotHook();
+  }
+
+  setupTouchControls() {
+    const qs = new URLSearchParams(window.location.search);
+    const forceTouch = qs.get('touch') === '1';
+    const isCoarse = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    if (forceTouch || isCoarse) {
+      document.body.classList.add('touch-mode');
+    }
+
+    // Also auto-enable touch controls on first real touch event
+    window.addEventListener('touchstart', () => {
+      if (!document.body.classList.contains('touch-mode')) {
+        document.body.classList.add('touch-mode');
+        applyIntegerScale(this.game.canvas);
+      }
+    }, { passive: true });
+
+    const joyZone = document.getElementById('joy-zone');
+    const joyKnob = document.getElementById('joy-knob');
+    const btnGun = document.getElementById('btn-gun');
+    const btnRocket = document.getElementById('btn-rocket');
+    const btnFlare = document.getElementById('btn-flare');
+    const btnMute = document.getElementById('btn-mute');
+    const btnPause = document.getElementById('btn-pause');
+    this.touchEls = {
+      btnGun,
+      btnRocket,
+      btnFlare,
+      btnMute,
+      btnPause,
+      badgeRocket: document.getElementById('badge-rocket'),
+      badgeFlare: document.getElementById('badge-flare'),
+      badgeHeat: document.getElementById('badge-heat'),
+    };
+    if (!joyZone || !joyKnob || !btnGun) return;
+
+    // Independent multi-touch virtual joystick (Pointer Events)
+    let joyPointerId = null;
+    const maxRadius = 42;
+    const updateStick = (clientX, clientY) => {
+      const rect = joyZone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxRadius) {
+        dx = (dx / dist) * maxRadius;
+        dy = (dy / dist) * maxRadius;
+      }
+      joyKnob.style.transform = `translate(${Math.round(dx)}px, ${Math.round(dy)}px)`;
+      const nx = dx / maxRadius;
+      const ny = dy / maxRadius;
+      this.touchInput.moveX = Math.abs(nx) < 0.12 ? 0 : nx;
+      this.touchInput.moveY = Math.abs(ny) < 0.12 ? 0 : ny;
+    };
+    const resetStick = () => {
+      joyPointerId = null;
+      joyKnob.style.transform = 'translate(0px, 0px)';
+      this.touchInput.moveX = 0;
+      this.touchInput.moveY = 0;
+    };
+
+    joyZone.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      this.audio.unlock();
+      if (this.mode !== 'play') this.startNewMission();
+      if (joyPointerId !== null) return;
+      joyPointerId = ev.pointerId;
+      if (joyZone.setPointerCapture) joyZone.setPointerCapture(ev.pointerId);
+      updateStick(ev.clientX, ev.clientY);
+    });
+    joyZone.addEventListener('pointermove', (ev) => {
+      if (ev.pointerId !== joyPointerId) return;
+      ev.preventDefault();
+      updateStick(ev.clientX, ev.clientY);
+    });
+    joyZone.addEventListener('pointerup', (ev) => { if (ev.pointerId === joyPointerId) resetStick(); });
+    joyZone.addEventListener('pointercancel', (ev) => { if (ev.pointerId === joyPointerId) resetStick(); });
+
+    // Hold-to-fire M197 20mm Cannon button
+    let gunPointerId = null;
+    btnGun.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      this.audio.unlock();
+      if (this.mode !== 'play') this.startNewMission();
+      gunPointerId = ev.pointerId;
+      if (btnGun.setPointerCapture) btnGun.setPointerCapture(ev.pointerId);
+      this.touchInput.firePrimary = true;
+      btnGun.classList.add('pressed');
+    });
+    const endGun = (ev) => {
+      if (ev.pointerId !== gunPointerId) return;
+      gunPointerId = null;
+      this.touchInput.firePrimary = false;
+      btnGun.classList.remove('pressed');
+    };
+    btnGun.addEventListener('pointerup', endGun);
+    btnGun.addEventListener('pointercancel', endGun);
+
+    // Tap Hydra 70 Rocket button
+    btnRocket.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      this.audio.unlock();
+      if (this.mode !== 'play') this.startNewMission();
+      btnRocket.classList.add('pressed');
+      if (this.mode === 'play' && !this.paused) this.tryFireRocket();
+    });
+    btnRocket.addEventListener('pointerup', () => btnRocket.classList.remove('pressed'));
+    btnRocket.addEventListener('pointercancel', () => btnRocket.classList.remove('pressed'));
+
+    // Tap Thermal Flares Countermeasure button
+    btnFlare.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      this.audio.unlock();
+      if (this.mode !== 'play') this.startNewMission();
+      btnFlare.classList.add('pressed');
+      if (this.mode === 'play' && !this.paused) this.tryDeployFlares();
+    });
+    btnFlare.addEventListener('pointerup', () => btnFlare.classList.remove('pressed'));
+    btnFlare.addEventListener('pointercancel', () => btnFlare.classList.remove('pressed'));
+
+    // Mute & Pause mini-buttons
+    btnMute.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      this.audio.unlock();
+      const muted = this.audio.toggleMute();
+      btnMute.textContent = muted ? '音效:關' : '音效:開';
+    });
+    btnPause.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      if (this.mode === 'play') {
+        this.paused = !this.paused;
+        btnPause.textContent = this.paused ? '繼續' : '暫停';
+      }
+    });
+  }
+
+  syncTouchUI() {
+    if (!this.touchEls || !document.body.classList.contains('touch-mode')) return;
+    const p = this.player;
+    this.touchEls.badgeRocket.textContent = `X${String(p.rockets).padStart(2, '0')}`;
+    this.touchEls.badgeFlare.textContent = `X${String(p.flares).padStart(2, '0')}`;
+    this.touchEls.badgeHeat.textContent = p.overheated ? '過熱!' : `${Math.round(p.heat)}%`;
+    this.touchEls.btnGun.classList.toggle('overheated', p.overheated);
+    const lockAlert = this.mode === 'play' && (this.activeLock.locked || this.activeLock.incomingCount > 0);
+    this.touchEls.btnFlare.classList.toggle('alert', lockAlert);
   }
 
   handleUrlShotHook() {
@@ -621,7 +771,9 @@ class SuperCobraScene extends Phaser.Scene {
       right: this.keys.d.isDown || this.keys.right.isDown,
       up: this.keys.w.isDown || this.keys.up.isDown,
       down: this.keys.s.isDown || this.keys.down.isDown,
-      firePrimary: this.keys.space.isDown || this.mouseDownLeft,
+      moveX: this.touchInput.moveX,
+      moveY: this.touchInput.moveY,
+      firePrimary: this.keys.space.isDown || this.mouseDownLeft || this.touchInput.firePrimary,
     };
 
     // Scroll world (pauses horizontal terrain rush during ground radar bunker boss)
@@ -1203,20 +1355,36 @@ class SuperCobraScene extends Phaser.Scene {
       this.acc -= FIXED_DT;
     }
     this.renderCanvases();
+    this.syncTouchUI();
   }
 }
 
-// Integer-scale CSS viewport fitting (Principle 2: 1x / 2x / 3x nearest integer zoom only!)
+// Desktop: strict 1x/2x/3x integer scaling (Principle 2).
+// Mobile phones (<640w or <360h / touch portrait): preserve exact 16:9 pixelated fit.
 function applyIntegerScale(canvas) {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const maxScale = Math.max(1, Math.min(Math.floor(vw / GAME_W), Math.floor(vh / GAME_H)));
-  canvas.style.width = `${GAME_W * maxScale}px`;
-  canvas.style.height = `${GAME_H * maxScale}px`;
+  const isTouch = document.body.classList.contains('touch-mode');
+  const isPortrait = vh > vw;
+
+  if (!isTouch && vw >= GAME_W && vh >= GAME_H) {
+    const maxScale = Math.max(1, Math.min(Math.floor(vw / GAME_W), Math.floor(vh / GAME_H)));
+    canvas.style.width = `${GAME_W * maxScale}px`;
+    canvas.style.height = `${GAME_H * maxScale}px`;
+    return;
+  }
+
+  // Fit 16:9 cleanly on phones (leave bottom room for touch deck in portrait)
+  const availW = vw;
+  const availH = isTouch && isPortrait ? Math.max(180, vh - 210) : vh;
+  const scale = Math.min(availW / GAME_W, availH / GAME_H);
+  canvas.style.width = `${Math.floor(GAME_W * scale)}px`;
+  canvas.style.height = `${Math.floor(GAME_H * scale)}px`;
 }
 
 const config = {
   type: Phaser.CANVAS,
+  parent: 'game-wrap',
   width: GAME_W,
   height: GAME_H,
   backgroundColor: '#080b14',
@@ -1233,4 +1401,5 @@ const game = new Phaser.Game(config);
 game.events.once('ready', () => {
   applyIntegerScale(game.canvas);
   window.addEventListener('resize', () => applyIntegerScale(game.canvas));
+  window.addEventListener('orientationchange', () => setTimeout(() => applyIntegerScale(game.canvas), 120));
 });
