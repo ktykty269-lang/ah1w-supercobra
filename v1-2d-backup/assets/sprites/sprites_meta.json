@@ -1,0 +1,67 @@
+{
+  "palette": "COBRA-44",
+  "sprites": {
+    "cobra_sheet": {
+      "frameWidth": 96,
+      "frameHeight": 48,
+      "frames": 8,
+      "layout": [
+        "level_0",
+        "level_1",
+        "pitch_down_0",
+        "pitch_down_1",
+        "pitch_up_0",
+        "pitch_up_1",
+        "fire_0",
+        "fire_1"
+      ],
+      "raw_colors": 45901,
+      "sanitized_colors": 21
+    },
+    "enemy_aa": {
+      "width": 56,
+      "height": 38,
+      "colors": 17
+    },
+    "enemy_tank": {
+      "width": 60,
+      "height": 34,
+      "colors": 17
+    },
+    "enemy_sam": {
+      "width": 68,
+      "height": 44,
+      "colors": 21
+    },
+    "supply_ammo": {
+      "width": 32,
+      "height": 44
+    },
+    "supply_repair": {
+      "width": 32,
+      "height": 44
+    },
+    "enemy_jet": {
+      "width": 68,
+      "height": 30,
+      "colors": 19
+    },
+    "enemy_heli": {
+      "frameWidth": 76,
+      "frameHeight": 38,
+      "frames": 2,
+      "colors": 15
+    },
+    "boss_radar": {
+      "width": 136,
+      "height": 96,
+      "colors": 30
+    },
+    "boss_gunship": {
+      "frameWidth": 148,
+      "frameHeight": 76,
+      "frames": 2,
+      "colors": 20
+    }
+  }
+}
