@@ -3,7 +3,6 @@
 **3D 第一人稱寫實座艙攻擊直升機模擬射擊遊戲**（Three.js WebGL + 自研 HDR Bloom / FLIR 熱顯像後處理管線），完整支援電腦鍵鼠與手機觸控直／橫式遊玩。
 
 - **立即線上遊玩**：https://ktykty269-lang.github.io/ah1w-supercobra/
-- **舊版 2D 像素版**：https://ktykty269-lang.github.io/ah1w-supercobra/v1-2d-backup/
 
 ## 特色內容
 - **雙主力攻擊直升機（各自專屬寫實第一人稱座艙與真實配賦武裝）**
